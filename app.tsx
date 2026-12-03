@@ -6,7 +6,8 @@ import {
   type PluginMachineProviderInputsProps,
 } from "@get-bb/plugin-sdk/app";
 import { Button } from "./components/ui/button";
-import { MACHINE_PROVIDER_ID, type Codespace } from "./contract";
+import type { Codespace } from "./contract";
+import { MACHINE_PROVIDER_ID } from "./shared";
 import type { CardAction } from "./ui/codespace-card";
 import {
   AfterConnectingFooter,

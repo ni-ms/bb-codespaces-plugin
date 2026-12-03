@@ -1,7 +1,7 @@
 import { defineRpcContract } from "@get-bb/plugin-sdk";
 import { z } from "zod";
 
-export const MACHINE_PROVIDER_ID = "codespaces";
+export { MACHINE_PROVIDER_ID } from "./shared";
 export const codespaceNameSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9-]{0,99}$/);
 export const hostStatusSchema = z.enum(["connected", "disconnected"]);
 export const hostPhaseSchema = z.enum(["creating", "active", "suspending", "suspended", "resuming", "removing", "destroyed"]);
