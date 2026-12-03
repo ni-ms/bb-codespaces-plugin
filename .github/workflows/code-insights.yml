@@ -27,31 +27,19 @@ jobs:
       security-events: write # code-scanning annotations
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v7.2.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
       - name: Install Qlty CLI
-        uses: qltysh/qlty-action/install@v2.8.1
+        uses: qltysh/qlty-action/install@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
         with:
           github-token: ${{ github.token }}
-
-      - name: Choose comparison commit
-        id: base
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          base="${PR_BASE:-$PUSH_BEFORE}"
-          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
-            git worktree add --detach "$RUNNER_TEMP/base" "$base"
-            echo "sha=$base" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Collect lint and smell findings
         run: |
@@ -59,26 +47,22 @@ jobs:
           qlty smells --all --sarif --quiet --no-upgrade-check > qlty-smells.sarif
 
       - name: Annotate lint findings
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: qlty-check.sarif
           category: qlty-check
 
       - name: Annotate code smells
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: qlty-smells.sarif
           category: qlty-smells
 
       - name: Build report
-        env:
-          BASE_SHA: ${{ steps.base.outputs.sha }}
+        # Compares HEAD with its first parent: the base branch for a PR merge commit,
+        # or the previous commit on a push to main.
         run: |
-          if [ -n "$BASE_SHA" ]; then
-            node scripts/code-insights.ts --base-dir "$RUNNER_TEMP/base" --base-ref "$BASE_SHA" > code-insights.md
-          else
-            node scripts/code-insights.ts > code-insights.md
-          fi
+          node scripts/code-insights.ts > code-insights.md
           cat code-insights.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment on pull request
