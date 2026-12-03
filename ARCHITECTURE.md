@@ -20,6 +20,7 @@ This BB plugin creates and connects GitHub Codespaces, manages their BB machine 
 ├── app.tsx                     BB app registration, page composition, machine-input picker
 ├── server.ts                   Backend composition root and RPC/CLI registration
 ├── contract.ts                 Shared Zod schemas, RPC contract, and domain types
+├── shared.ts                   SDK-free constants the frontend imports at runtime
 ├── codespaces.ts               GitHub Codespaces API client and machine-executor adapter
 ├── gh-runner.ts                Bounded, cancellable GitHub CLI process runner
 ├── remote-exec.ts              SSH command construction, preflight, cleanup, redacted diagnostics

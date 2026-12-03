@@ -55,15 +55,17 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "coverage": "node --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='tests/**' --import tsx --test tests/*.test.ts",
+    "coverage": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\" && node --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='tests/**' --test-coverage-exclude='scripts/code-insights.ts' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --import tsx --test tests/*.test.ts",
     "build": "bb plugin build",
     "qlty": "qlty check --all && qlty smells --all",
-    "check": "npm run typecheck && npm test && npm run coverage && npm run qlty && npm run build"
+    "check": "npm run typecheck && npm test && npm run coverage && npm run qlty && npm run build",
+    "insights": "node scripts/code-insights.ts"
   },
   "files": [
     "dist/",
     "skills/",
     "README.md",
+    "GUIDE.md",
     "ARCHITECTURE.md",
     "PLUGIN_OVERVIEW.md",
     "LICENSE"

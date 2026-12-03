@@ -1,0 +1,96 @@
+name: Code insights
+
+# Maintainability feedback on every pull request and every commit to main, in the
+# spirit of Sigrid: a Qlty report as a PR comment (updated in place) or commit
+# comment, plus lint and smell findings as inline code-scanning annotations.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: insights-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  insights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # commit comments on pushes to main
+      pull-requests: write # PR comment
+      security-events: write # code-scanning annotations
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install Qlty CLI
+        uses: qltysh/qlty-action/install@56bee2d751c94b7bd8de22f64c9b5f398048e13f # v2.8.1
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Link Qlty into its standard location
+        # scripts/code-insights.ts runs tools from fixed directories, not a PATH lookup.
+        run: |
+          mkdir -p "$HOME/.qlty/bin"
+          qlty_path="$(command -v qlty)"
+          if [ "$qlty_path" != "$HOME/.qlty/bin/qlty" ]; then
+            ln -sf "$qlty_path" "$HOME/.qlty/bin/qlty"
+          fi
+
+      - name: Collect lint and smell findings
+        run: |
+          qlty check --all --sarif --no-fail --no-progress --no-upgrade-check > qlty-check.sarif
+          qlty smells --all --sarif --quiet --no-upgrade-check > qlty-smells.sarif
+
+      - name: Annotate lint findings
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: qlty-check.sarif
+          category: qlty-check
+
+      - name: Annotate code smells
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: qlty-smells.sarif
+          category: qlty-smells
+
+      - name: Build report
+        # Compares HEAD with its first parent: the base branch for a PR merge commit,
+        # or the previous commit on a push to main.
+        run: |
+          node scripts/code-insights.ts > code-insights.md
+          cat code-insights.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on pull request
+        # Fork PRs get a read-only token; their report stays in the job summary.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          existing="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.body | startswith("<!-- code-insights -->")) | .id' | head -n 1)"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@code-insights.md > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@code-insights.md > /dev/null
+          fi
+
+      - name: Comment on commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F body=@code-insights.md > /dev/null
