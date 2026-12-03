@@ -7,7 +7,7 @@ Create GitHub Codespaces or connect existing ones to BB as persistent remote mac
 ## Work split
 
 1. Backend: GitHub command adapter, input validation, bounded process execution, private bootstrap transport, BB machine lifecycle, RPC and CLI.
-2. Frontend and documentation: sidebar inventory, setup and errors, lifecycle controls, machine selector, README and agent skill.
+2. Frontend and documentation: sidebar inventory, setup and errors, lifecycle controls, machine selector, README, guide, and agent skill.
 3. Independent testing: fake GitHub commands and BB SDK harness; review failure recovery, ownership, authentication, cancellation, command arguments and secrets handling.
 4. Integration: review interfaces and lifecycle, fix integration defects, typecheck, test, build, install locally and smoke test read-only behavior.
 

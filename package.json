@@ -64,6 +64,7 @@
     "dist/",
     "skills/",
     "README.md",
+    "GUIDE.md",
     "ARCHITECTURE.md",
     "PLUGIN_OVERVIEW.md",
     "LICENSE"
