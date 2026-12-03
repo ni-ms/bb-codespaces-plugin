@@ -41,6 +41,15 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
+      - name: Link Qlty into its standard location
+        # scripts/code-insights.ts runs tools from fixed directories, not a PATH lookup.
+        run: |
+          mkdir -p "$HOME/.qlty/bin"
+          qlty_path="$(command -v qlty)"
+          if [ "$qlty_path" != "$HOME/.qlty/bin/qlty" ]; then
+            ln -sf "$qlty_path" "$HOME/.qlty/bin/qlty"
+          fi
+
       - name: Collect lint and smell findings
         run: |
           qlty check --all --sarif --no-fail --no-progress --no-upgrade-check > qlty-check.sarif
