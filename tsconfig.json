@@ -27,6 +27,7 @@
     "tests",
     "components",
     "lib",
-    "ui"
+    "ui",
+    "scripts"
   ]
 }

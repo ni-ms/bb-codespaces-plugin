@@ -1,0 +1,103 @@
+name: Code insights
+
+# Maintainability feedback on every pull request and every commit to main, in the
+# spirit of Sigrid: a Qlty report as a PR comment (updated in place) or commit
+# comment, plus lint and smell findings as inline code-scanning annotations.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: insights-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  insights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # commit comments on pushes to main
+      pull-requests: write # PR comment
+      security-events: write # code-scanning annotations
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install Qlty CLI
+        uses: qltysh/qlty-action/install@v2.8.1
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Choose comparison commit
+        id: base
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BEFORE}"
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            git worktree add --detach "$RUNNER_TEMP/base" "$base"
+            echo "sha=$base" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect lint and smell findings
+        run: |
+          qlty check --all --sarif --no-fail --no-progress --no-upgrade-check > qlty-check.sarif
+          qlty smells --all --sarif --quiet --no-upgrade-check > qlty-smells.sarif
+
+      - name: Annotate lint findings
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: qlty-check.sarif
+          category: qlty-check
+
+      - name: Annotate code smells
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: qlty-smells.sarif
+          category: qlty-smells
+
+      - name: Build report
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            node scripts/code-insights.ts --base-dir "$RUNNER_TEMP/base" --base-ref "$BASE_SHA" > code-insights.md
+          else
+            node scripts/code-insights.ts > code-insights.md
+          fi
+          cat code-insights.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment on pull request
+        # Fork PRs get a read-only token; their report stays in the job summary.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          existing="$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" \
+            --jq '.[] | select(.body | startswith("<!-- code-insights -->")) | .id' | head -n 1)"
+          if [ -n "$existing" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@code-insights.md > /dev/null
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@code-insights.md > /dev/null
+          fi
+
+      - name: Comment on commit
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments" -F body=@code-insights.md > /dev/null

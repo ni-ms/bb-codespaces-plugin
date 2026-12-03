@@ -55,10 +55,11 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "coverage": "node --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='tests/**' --import tsx --test tests/*.test.ts",
+    "coverage": "node --experimental-test-coverage --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-coverage-exclude='tests/**' --test-coverage-exclude='scripts/code-insights.ts' --import tsx --test tests/*.test.ts",
     "build": "bb plugin build",
     "qlty": "qlty check --all && qlty smells --all",
-    "check": "npm run typecheck && npm test && npm run coverage && npm run qlty && npm run build"
+    "check": "npm run typecheck && npm test && npm run coverage && npm run qlty && npm run build",
+    "insights": "node scripts/code-insights.ts"
   },
   "files": [
     "dist/",
