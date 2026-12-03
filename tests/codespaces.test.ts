@@ -16,6 +16,15 @@ const apiItem = (name = "friendly-space-123") => ({
 const apiPage = (items = [apiItem()]) => JSON.stringify({ codespaces: items });
 const success = (stdout = "") => ({ exitCode: 0, stdout, stderr: "" });
 
+// The remote scripts check this path to decide whether the Codespace runs systemd.
+// Tests point it at a directory under their fake HOME so results do not depend on
+// whether the machine running the tests (macOS, or GitHub's Ubuntu runners) has systemd.
+const SYSTEMD_MARKER = "/run/systemd/system";
+function withSystemdMarker(command: string, marker: string): string {
+  assert.ok(command.includes(SYSTEMD_MARKER), "remote command no longer checks for systemd");
+  return command.replaceAll(SYSTEMD_MARKER, marker);
+}
+
 async function executeShell(command: string, input: string, env: NodeJS.ProcessEnv): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = spawn("/bin/sh", ["-c", command], { env });
@@ -167,10 +176,11 @@ test("bootstrap executor sets BB_INSTALL_SKIP_SERVICE without systemd, cleans or
     credential: "secret-enroll-credential",
     expiresAt: Date.now() + 60_000,
   });
+  const noSystemd = join(fakeHome, "no-systemd");
   let capturedRemoteCommand = "";
   const client = createCodespacesClient(async (argv, options) => {
     capturedRemoteCommand = argv[8] ?? "";
-    const out = execFileSync("/bin/sh", ["-c", capturedRemoteCommand], {
+    const out = execFileSync("/bin/sh", ["-c", withSystemdMarker(capturedRemoteCommand, noSystemd)], {
       input: options?.stdin ?? "",
       env: { ...process.env, HOME: fakeHome, BB_INSTALL_SKIP_SERVICE: "" },
     }).toString();
@@ -186,7 +196,7 @@ test("bootstrap executor sets BB_INSTALL_SKIP_SERVICE without systemd, cleans or
   assert.equal(result.exitCode, 0);
   assert.equal(capturedRemoteCommand.includes("secret-header-token"), false);
   assert.equal(capturedRemoteCommand.includes("secret-enroll-credential"), false);
-  const parsedOut = JSON.parse(execFileSync("/bin/sh", ["-c", capturedRemoteCommand], {
+  const parsedOut = JSON.parse(execFileSync("/bin/sh", ["-c", withSystemdMarker(capturedRemoteCommand, noSystemd)], {
     input: bundle,
     env: { ...process.env, HOME: fakeHome, BB_INSTALL_SKIP_SERVICE: "" },
   }).toString());
@@ -243,7 +253,7 @@ test("start preflight clears stale PID files and disconnected daemons, while pre
 
   let observedStdin = "";
   const client = createCodespacesClient(async (argv, options) => {
-    observedStdin = await executeShell(argv[8] ?? "", options?.stdin ?? "", {
+    observedStdin = await executeShell(withSystemdMarker(argv[8] ?? "", join(fakeHome, "no-systemd")), options?.stdin ?? "", {
       ...process.env,
       HOME: fakeHome,
       BB_INSTALL_SKIP_SERVICE: "",
@@ -309,6 +319,54 @@ test("start preflight clears stale PID files and disconnected daemons, while pre
     command: ["sh", "-s", "--", "--start"],
     stdin: "true", timeoutMs: 30_000, signal: new AbortController().signal, onOutput() {},
   });
+});
+
+test("on systemd Codespaces, setup keeps BB's service and its unit files while still cleaning orphaned identity", async t => {
+  const fakeHome = await mkdtemp(join(tmpdir(), "bb-codespaces-systemd-"));
+  t.after(async () => { await rm(fakeHome, { recursive: true, force: true }); });
+  const systemd = join(fakeHome, "run-systemd");
+  await mkdir(systemd, { recursive: true });
+  const dataDir = join(fakeHome, ".bb-machines", "example.getbb.app");
+  const serviceDir = join(fakeHome, ".config", "systemd", "user");
+  const orphanService = join(serviceDir, "bb-host-daemon-example-getbb-app-host_dead.service");
+  const resumeService = join(serviceDir, "bb-host-daemon-example-getbb-app-host_resume.service");
+  await mkdir(dataDir, { recursive: true });
+  await mkdir(serviceDir, { recursive: true });
+  await writeFile(orphanService, "[Service]\n");
+  await writeFile(resumeService, "[Service]\n");
+  await writeFile(join(dataDir, "host-id"), "host_dead\n");
+  await writeFile(join(dataDir, "auth.json"), JSON.stringify({ hostId: "host_dead", hostKey: "old-key" }));
+  await writeFile(join(dataDir, "config.json"), JSON.stringify({ serverUrl: "https://example.getbb.app" }));
+
+  const run = (command: string[], stdin: string, liveHostIds?: Set<string>) => {
+    let output = "";
+    const runner = createCodespacesClient(async (argv, options) => {
+      output = await executeShell(withSystemdMarker(argv[8] ?? "", systemd), options?.stdin ?? "", {
+        ...process.env,
+        HOME: fakeHome,
+        BB_INSTALL_SKIP_SERVICE: "",
+      });
+      return { exitCode: 0, stdout: output, stderr: "" };
+    });
+    return runner.executor("friendly-space", liveHostIds ? { liveHostIds } : undefined)
+      .exec({ command, stdin, timeoutMs: 30_000, signal: new AbortController().signal, onOutput() {} })
+      .then(() => output);
+  };
+
+  const bundle = JSON.stringify({ hostId: "host_new", serverUrl: "https://example.getbb.app" });
+  const enrollOut = await run(["sh", "-c", "printf '%s' \"$BB_INSTALL_SKIP_SERVICE\""], bundle, new Set(["host_live"]));
+  assert.equal(enrollOut, "");
+  await assert.rejects(stat(join(dataDir, "host-id")));
+  await assert.rejects(stat(join(dataDir, "auth.json")));
+  await stat(orphanService);
+
+  await writeFile(join(dataDir, "auth.json"), JSON.stringify({ hostId: "host_resume", hostKey: "k" }));
+  await writeFile(join(dataDir, "config.json"), JSON.stringify({ serverUrl: "https://example.getbb.app" }));
+  await writeFile(join(dataDir, "install-daemon.pid"), `${process.pid}\n`);
+  const startOut = await run(["sh", "-s", "--", "--start", "--host-id", "host_resume"], "printf '%s' \"$BB_INSTALL_SKIP_SERVICE:$*\"");
+  assert.equal(startOut, ":--start --host-id host_resume");
+  await assert.rejects(stat(join(dataDir, "install-daemon.pid")));
+  await stat(resumeService);
 });
 
 test("bootstrap failure diagnostics map known errors to static hints without leaking remote output", async () => {
