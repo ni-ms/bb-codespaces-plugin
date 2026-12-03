@@ -26,4 +26,4 @@ This integration cannot remove GitHub idle/session limits. BB's main server must
 
 ## Outcome
 
-All implementation workstreams are complete. The plugin now covers enrollment recovery, disconnected-daemon preflight, cold resume, deduplicated reconnects, native and SSH terminal launching, creation journaling, and defensive UI/RPC behavior. All 94 unit and integration tests pass with 100% line, branch, and function coverage; TypeScript, Qlty lint and smells, and frontend/backend builds pass. Live stop/reconnect validation against an existing blank Codespace is recorded in docs/VALIDATION.md.
+All implementation workstreams are complete. The plugin now covers enrollment recovery, disconnected-daemon preflight, cold resume, deduplicated reconnects, native and SSH terminal launching, creation journaling, and defensive UI/RPC behavior. All 94 unit and integration tests pass with 100% line, branch, and function coverage; TypeScript, Qlty lint and smells, and frontend/backend builds pass.

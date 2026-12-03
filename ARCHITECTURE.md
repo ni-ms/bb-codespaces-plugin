@@ -45,8 +45,7 @@ This BB plugin creates and connects GitHub Codespaces, manages their BB machine 
 ├── .qlty/qlty.toml             Qlty lint, actionlint, and smell configuration
 ├── .github/workflows/ci.yml    Pull-request and main-branch quality gates
 ├── .github/workflows/release.yml Tag verification, packaging, and GitHub Release deployment
-├── dist/                       Generated BB server/app bundles
-└── docs/VALIDATION.md          Automated and live verification record
+└── dist/                       Generated BB server/app bundles
 ```
 
 Generated `dist/` content is built, not edited by hand. Public entry points are `server.ts` and `app.tsx`, selected by the `bb` manifest in `package.json`.
