@@ -195,7 +195,7 @@ export function buildReport({ after, before, lint, smells, compared }: ReportInp
   return [
     MARKER,
     "## Code insights",
-    `${after.length} functions, ${loc} lines of function code (tests excluded). Measured with Qlty; risk bands follow the SIG maintainability model.`,
+    `${after.length} functions, ${loc} lines of function code (tests excluded).`,
     "### Risk profile",
     "Share of function code in each risk band. Lower bands are easier to understand, test, and change.",
     profileTable(after),
