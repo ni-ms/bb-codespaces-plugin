@@ -42,8 +42,16 @@ const COMMAND_ERROR_RULES: readonly { pattern: RegExp; message: string }[] = [
     message: "This Codespace was not found or is inaccessible to the active GitHub account.",
   },
   {
-    pattern: /HTTP 409|conflict/i,
+    pattern: /HTTP 409|conflict|pending operation/i,
     message: "GitHub is already changing this Codespace. Wait for its current operation to finish and refresh.",
+  },
+  {
+    pattern: /spending limit|billing/i,
+    message: "GitHub rejected this Codespaces operation due to account or organization billing limits.",
+  },
+  {
+    pattern: /HTTP 422|unprocessable/i,
+    message: "GitHub rejected this Codespaces change. Check that the Codespace is idle and that the selected machine is allowed by storage, repository, and account policies.",
   },
   {
     pattern: /SSH|sshd|handshake|connection refused/i,
