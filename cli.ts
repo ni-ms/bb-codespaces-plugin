@@ -3,7 +3,7 @@ import { CodespacesError } from "./codespaces";
 import type { Inventory } from "./contract";
 
 export type CliActions = Record<
-  "connect" | "start" | "reconnect" | "stop",
+  "connect" | "start" | "reconnect" | "stop" | "delete",
   (name: string) => Promise<{ hostId?: string; accepted?: boolean }>
 >;
 
@@ -15,7 +15,8 @@ export const CLI_USAGE = [
   "  bb codespaces start <name> [--json]",
   "  bb codespaces reconnect <name> [--json]",
   "  bb codespaces stop <name> [--json]",
-  "Stop interrupts remote processes. Removing a BB connection preserves the Codespace.",
+  "  bb codespaces delete <name> [--json]",
+  "Stop interrupts remote processes. Removing a BB connection preserves the Codespace. Delete permanently removes the Codespace.",
 ].join("\n");
 
 function formatListCliOutput(result: Inventory, json: boolean) {

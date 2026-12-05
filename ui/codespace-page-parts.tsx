@@ -128,10 +128,13 @@ export function CodespaceListSection({
   disabled,
   pending,
   confirmStop,
+  confirmDelete,
   onQueryChange,
   onPerform,
   onRequestStop,
   onCancelStop,
+  onRequestDelete,
+  onCancelDelete,
   onOpenTerminal,
 }: {
   spaces: Codespace[];
@@ -140,10 +143,13 @@ export function CodespaceListSection({
   disabled: boolean;
   pending: { name: string; action: CardAction } | null;
   confirmStop: string | null;
+  confirmDelete: string | null;
   onQueryChange: (value: string) => void;
-  onPerform: (action: "connect" | "start" | "reconnect" | "stop", space: Codespace) => void;
+  onPerform: (action: "connect" | "start" | "reconnect" | "stop" | "delete", space: Codespace) => void;
   onRequestStop: (name: string) => void;
   onCancelStop: () => void;
+  onRequestDelete: (name: string) => void;
+  onCancelDelete: () => void;
   onOpenTerminal: (space: Codespace) => void;
 }) {
   const filtered = spaces.filter(space =>
@@ -187,9 +193,12 @@ export function CodespaceListSection({
               disabled={disabled}
               pendingAction={pending?.name === space.name ? pending.action : null}
               confirmingStop={confirmStop === space.name}
+              confirmingDelete={confirmDelete === space.name}
               onPerform={onPerform}
               onRequestStop={onRequestStop}
               onCancelStop={onCancelStop}
+              onRequestDelete={onRequestDelete}
+              onCancelDelete={onCancelDelete}
               onOpenTerminal={onOpenTerminal}
             />
           ))}

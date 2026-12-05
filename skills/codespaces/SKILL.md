@@ -88,6 +88,17 @@ Removing a BB machine detaches it without deleting or stopping the GitHub
 Codespace. Normal BB-managed environment cleanup can still remove its managed
 worktrees. Never translate a request to disconnect BB into a GitHub deletion.
 
+## Delete
+
+```sh
+bb codespaces delete <codespace-name> --json
+```
+
+Delete permanently removes the Codespace and its unpushed files from GitHub; it
+cannot be undone. Invoke it only when the user explicitly asks to delete that
+Codespace. A linked BB machine is detached first. Deletion is refused while BB
+machine setup is still pending.
+
 ## Constraints
 
 - GitHub's account permissions, compute allowance, idle timeout, session limit,

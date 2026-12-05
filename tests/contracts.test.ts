@@ -12,7 +12,7 @@ test("Codespace names cannot inject CLI flags, shell fragments, or API paths", (
 });
 
 test("mutation contracts reject unexpected configuration and credentials", () => {
-  for (const method of ["connect", "start", "stop"] as const) {
+  for (const method of ["connect", "start", "stop", "delete"] as const) {
     const schema = rpcContract[method].input;
     assert.equal(schema.safeParse({ name: "friendly-space", token: "never-store-this" }).success, false);
     assert.equal(schema.safeParse({ name: "friendly-space" }).success, true);

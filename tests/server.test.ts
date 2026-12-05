@@ -29,6 +29,7 @@ function defaultClient(transportCalls: string[]): CodespacesClient {
     async list() { transportCalls.push("list"); return [space]; },
     async start(name) { transportCalls.push(`start:${name}`); },
     async stop(name) { transportCalls.push(`stop:${name}`); },
+    async delete(name) { transportCalls.push(`delete:${name}`); },
     executor(name) { transportCalls.push(`executor:${name}`); return { exec: async () => ({ exitCode: 0 }) }; },
     async repositories() { return { repositories: ["owner/repo"], truncated: false }; },
     async machines() { return [{ name: "basicLinux32gb", displayName: "2 cores", cpus: 2, memoryBytes: 8589934592 }]; },
@@ -339,6 +340,31 @@ test("unlinked start and stop validate membership and avoid redundant vendor cha
   assert.equal(transportCalls.filter(call => call !== "list").length, 2);
 });
 
+test("delete detaches a linked BB machine then removes the Codespace, and deletes unlinked Codespaces directly", async t => {
+  const { bb, harness, client, transportCalls } = fixture(t);
+  const deletedHosts: string[] = [];
+  harness.sdk.stub("hosts.list", async () => [connectedHost("active", "connected")]);
+  harness.sdk.stub("hosts.delete", async ({ hostId }: { hostId: string }) => { deletedHosts.push(hostId); return { ok: true }; });
+  bb.experimental_machines.getResource = async () => resource;
+  await createPlugin(bb, client);
+  assert.deepEqual(await harness.behavior.callRpc("delete", { name: space.name }), { accepted: true });
+  assert.deepEqual(deletedHosts, ["host-linked"]);
+  assert.deepEqual(transportCalls.filter(call => call !== "list"), [`delete:${space.name}`]);
+
+  const unlinked = fixture(t);
+  await createPlugin(unlinked.bb, unlinked.client);
+  assert.deepEqual(await unlinked.harness.behavior.callRpc("delete", { name: space.name }), { accepted: true });
+  assert.deepEqual(unlinked.transportCalls.filter(call => call !== "list"), [`delete:${space.name}`]);
+
+  const pending = fixture(t);
+  await pending.bb.storage.kv.set(`claim:${space.name}`, { key: resource.key });
+  pending.harness.sdk.stub("hosts.list", async () => [connectedHost("creating", "disconnected")]);
+  pending.bb.experimental_machines.getResource = async () => null;
+  await createPlugin(pending.bb, pending.client);
+  await assert.rejects(pending.harness.behavior.callRpc("delete", { name: space.name }), /pending/);
+  assert.deepEqual(pending.transportCalls.filter(call => call !== "list"), []);
+});
+
 test("stale claims without live creating hosts self-heal cleanly", async t => {
   let state = "Shutdown";
   const { bb, harness, client, transportCalls } = fixture(t, {
@@ -404,7 +430,7 @@ test("CLI rejects extra arguments, invalid names, and maps unexpected errors", a
   const { bb, harness, client, transportCalls } = fixture(t);
   harness.sdk.stub("hosts.experimental_create", async () => { throw new Error("unexpected"); });
   await createPlugin(bb, client);
-  for (const argv of [["delete", space.name], ["stop", space.name, "--all"], ["start", "--all"], ["connect", "../other"]]) {
+  for (const argv of [["delete", "../other"], ["stop", space.name, "--all"], ["start", "--all"], ["connect", "../other"]]) {
     const result = await harness.behavior.runCli(argv);
     assert.equal(result.exitCode, 1, argv.join(" "));
   }

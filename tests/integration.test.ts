@@ -138,6 +138,7 @@ test("integration: full disconnect, reconnect, removal, and in-plugin terminal w
       start: async input => (await harness.behavior.callRpc("start", input)) as { accepted: boolean },
       reconnect: async input => (await harness.behavior.callRpc("reconnect", input)) as { accepted: boolean },
       stop: async input => (await harness.behavior.callRpc("stop", input)) as { accepted: boolean },
+      delete: async input => (await harness.behavior.callRpc("delete", input)) as { accepted: boolean },
       auth_status: async () => ({ status: "success", code: null, url: null, message: "Signed in." }),
       auth_begin: async () => ({ status: "idle", code: null, url: null, message: null }),
       auth_cancel: async () => ({ status: "idle", code: null, url: null, message: null }),
