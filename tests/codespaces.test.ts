@@ -85,6 +85,9 @@ test("auth, not-found, conflict, ssh, and generic CLI failures map cleanly", asy
     { stderr: `HTTP 403: missing codespace scope ${secret}`, match: /gh auth refresh -h github.com -s codespace/ },
     { stderr: `HTTP 404: Not Found ${secret}`, match: /not found or is inaccessible/i },
     { stderr: `HTTP 409: Conflict ${secret}`, match: /already changing/i },
+    { stderr: `error editing codespace: codespace is disabled while it has a pending operation: Changing machine types... ${secret}`, match: /already changing/i },
+    { stderr: `HTTP 422: spending limit reached ${secret}`, match: /billing limits/i },
+    { stderr: `HTTP 422: Validation Failed ${secret}`, match: /rejected this Codespaces change/i },
     { stderr: `sshd handshake failed ${secret}`, match: /Could not SSH/i },
     { stderr: `unexpected server error ${secret}`, match: /GitHub could not complete/i },
   ];
