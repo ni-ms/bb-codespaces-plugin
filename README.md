@@ -1,6 +1,6 @@
 # Codespaces for BB
 
-Create GitHub Codespaces or connect existing ones as remote BB machines, with start, stop, and terminal controls from the BB sidebar or the `bb codespaces` command.
+Create GitHub Codespaces or connect existing ones as remote BB machines, with start, stop, machine-type, delete, and terminal controls from the BB sidebar or the `bb codespaces` command.
 
 ## Quick install
 
@@ -28,7 +28,8 @@ Then:
 
 ```sh
 bb codespaces list [--json]
-bb codespaces connect|start|reconnect|stop <codespace-name> [--json]
+bb codespaces connect|start|reconnect|stop|delete <codespace-name> [--json]
+bb codespaces machine <codespace-name> [<machine-type>] [--json]
 bb codespaces auth logout [--json]
 ```
 

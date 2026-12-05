@@ -1,6 +1,6 @@
 import type { MachineExecutor } from "@get-bb/plugin-sdk";
 import { z } from "zod";
-import { createInputSchema, repositorySchema, type Codespace, type CodespaceMachine, type CreateInput } from "./contract";
+import { createInputSchema, machineNameSchema, repositorySchema, type Codespace, type CodespaceMachine, type CreateInput } from "./contract";
 import { AUTH_HELP, CodespacesError, runGh, type CommandOptions, type CommandResult, type CommandRunner } from "./gh-runner";
 import { bootstrapFailureDiagnostics, buildRemoteExecCommand, shellQuote, type ExecutorOptions } from "./remote-exec";
 
@@ -56,6 +56,13 @@ export function validateCodespaceName(name: string): string {
     throw new CodespacesError("Invalid Codespace name. Select a name returned by bb codespaces list.");
   }
   return name;
+}
+
+export function validateMachineName(machine: string): string {
+  if (!machineNameSchema.safeParse(machine).success) {
+    throw new CodespacesError("Invalid machine type. Select one returned by bb codespaces machine <name>.");
+  }
+  return machine;
 }
 
 function validateRepository(repository: string): string {
@@ -198,6 +205,16 @@ export function createCodespacesClient(run: CommandRunner = runGh) {
     async delete(name: string, signal?: AbortSignal): Promise<void> {
       validateCodespaceName(name);
       await checked(["codespace", "delete", "--codespace", name, "--force"], { signal, timeoutMs: 120_000 });
+    },
+    async codespaceMachines(name: string, signal?: AbortSignal): Promise<CodespaceMachine[]> {
+      validateCodespaceName(name);
+      const result = await checked(["api", "--hostname", "github.com", `/user/codespaces/${name}/machines`], { signal });
+      return parseMachinesOutput(result.stdout);
+    },
+    async changeMachine(name: string, machine: string, signal?: AbortSignal): Promise<void> {
+      validateCodespaceName(name);
+      validateMachineName(machine);
+      await checked(["codespace", "edit", "--codespace", name, `--machine=${machine}`], { signal, timeoutMs: 120_000 });
     },
     executor: (name: string, options?: ExecutorOptions) => createExecutorForCodespace(run, name, options),
     async repositories(signal?: AbortSignal) {

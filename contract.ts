@@ -25,12 +25,13 @@ export const inventorySchema = z.object({
   message: z.string().nullable(),
 });
 export type Inventory = z.infer<typeof inventorySchema>;
+export const machineNameSchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/);
 export const repositorySchema = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\/[a-zA-Z0-9_.-]+$/).max(250).refine(value => ![".", ".."].includes(value.split("/")[1]!), "Choose a valid repository name.");
 export const createInputSchema = z.object({
   requestId: z.string().uuid(),
   repository: repositorySchema,
   ref: z.string().trim().min(1).max(250).optional(),
-  machine: z.string().regex(/^[a-zA-Z0-9_-]+$/).max(100),
+  machine: machineNameSchema,
   displayName: z.string().trim().min(1).max(48).optional(),
   idleTimeoutMinutes: z.number().int().min(5).max(240).default(30),
 }).strict();
@@ -71,6 +72,14 @@ export const rpcContract = defineRpcContract({
   },
   delete: {
     input: z.object({ name: codespaceNameSchema }).strict(),
+    output: z.object({ accepted: z.boolean() }),
+  },
+  codespace_machines: {
+    input: z.object({ name: codespaceNameSchema }).strict(),
+    output: z.object({ machines: z.array(machineSchema) }),
+  },
+  change_machine: {
+    input: z.object({ name: codespaceNameSchema, machine: machineNameSchema }).strict(),
     output: z.object({ accepted: z.boolean() }),
   },
 });

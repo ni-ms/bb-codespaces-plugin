@@ -6,7 +6,7 @@ import { mkdtemp, writeFile, chmod, rm, mkdir, readFile, stat } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  createCodespacesClient, parseCodespaces, shellQuote, validateCodespaceName, runGh,
+  createCodespacesClient, parseCodespaces, shellQuote, validateCodespaceName, validateMachineName, runGh,
   type CommandOptions,
 } from "../codespaces.ts";
 
@@ -120,6 +120,26 @@ test("start, stop, and delete use explicit argv and reject injection before invo
     assert.throws(() => validateCodespaceName(name));
   }
   assert.equal(calls.length, 3);
+});
+
+test("machine listing and change use explicit argv and reject invalid machine names", async () => {
+  const calls: string[][] = [];
+  const client = createCodespacesClient(async argv => {
+    calls.push(argv);
+    return success(argv[0] === "api" ? JSON.stringify({ machines: [{ name: "standardLinux32gb", display_name: "4 cores", cpus: 4, memory_in_bytes: 17179869184 }] }) : "");
+  });
+  assert.deepEqual(await client.codespaceMachines("friendly-space"), [{ name: "standardLinux32gb", displayName: "4 cores", cpus: 4, memoryBytes: 17179869184 }]);
+  await client.changeMachine("friendly-space", "standardLinux32gb");
+  assert.deepEqual(calls, [
+    ["api", "--hostname", "github.com", "/user/codespaces/friendly-space/machines"],
+    ["codespace", "edit", "--codespace", "friendly-space", "--machine=standardLinux32gb"],
+  ]);
+  for (const machine of ["--all", "-x", "a b", "a;b", ""]) {
+    await assert.rejects(client.changeMachine("friendly-space", machine), /Invalid machine type/);
+    assert.throws(() => validateMachineName(machine));
+  }
+  await assert.rejects(client.codespaceMachines("--all"));
+  assert.equal(calls.length, 2);
 });
 
 test("remote shell quoting preserves arbitrary arguments without evaluation", () => {

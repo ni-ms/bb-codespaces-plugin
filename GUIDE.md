@@ -8,14 +8,14 @@ Full usage, troubleshooting, and development notes. For a quick start, see [READ
 - Signs out of the GitHub CLI session on the BB server through the plugin.
 - Lists the authenticated GitHub account's Codespaces, repositories, machine types, and states.
 - Creates a Codespace from a selected repository, machine type, optional branch, and idle timeout.
-- Starts and stops an existing Codespace.
+- Starts, stops, resizes (changes machine type), and deletes existing Codespaces.
 - Connects a Codespace to BB, installing BB's remote daemon over GitHub's SSH transport.
 - Reuses the registered machine for subsequent starts instead of enrolling duplicates.
 - Opens a native BB remote shell for a connected machine, or a GitHub SSH terminal for an unlinked or disconnected Codespace.
 - Sends linked-machine stop requests through BB so it can coordinate running work before stopping compute.
-- Preserves the GitHub Codespace when its BB machine connection is removed. Normal cleanup of BB-managed environments can still remove their managed worktrees.
+- Preserves the GitHub Codespace when its BB machine connection is removed (whereas explicit Delete detaches any linked BB machine and permanently deletes the Codespace from GitHub). Normal cleanup of BB-managed environments can still remove their managed worktrees.
 
-This release does not delete GitHub Codespaces, install your project toolchain, authenticate agent CLIs, or bypass GitHub runtime limits. Starting or connecting a stopped Codespace consumes your Codespaces compute allowance.
+This release does not install your project toolchain, authenticate agent CLIs, or bypass GitHub runtime limits. Starting or connecting a stopped Codespace consumes your Codespaces compute allowance, and larger machine types consume compute allowance faster.
 
 ## Requirements
 
@@ -111,7 +111,11 @@ Codespaces can stop independently because of GitHub's idle policy or maximum ses
 
 A container restart can stop BB's daemon without starting it again. If you want it to reconnect whenever the dev container starts, add the existing-machine **start command supplied by your BB setup** to the dev container's `postStartCommand`. Use your actual BB server URL and machine ID; do not put a one-time enrollment token in tracked files. See [BB's Codespaces startup guidance](https://getbb.app/guides/remote-dev-servers).
 
-Removing the BB machine detaches it and revokes its BB access; it does not delete or stop the GitHub Codespace. Remove the remote daemon's installation separately if it is no longer needed. Delete a Codespace through GitHub only when you intend to delete its filesystem.
+Removing the BB machine detaches it and revokes its BB access; it does not delete or stop the GitHub Codespace. Remove the remote daemon's installation separately if it is no longer needed.
+
+**Machine…** loads the machine types GitHub allows for that Codespace and lets you request a resize. Files are preserved, and the new machine type applies the next time the Codespace starts; larger machines consume compute allowance faster.
+
+**Delete…** asks for confirmation, detaches any linked BB machine first, and permanently removes the Codespace and its files from GitHub. This cannot be undone.
 
 ## Command line
 
@@ -126,11 +130,13 @@ bb codespaces connect <codespace-name>
 bb codespaces start <codespace-name>
 bb codespaces reconnect <codespace-name>
 bb codespaces stop <codespace-name>
+bb codespaces delete <codespace-name>
+bb codespaces machine <codespace-name> [<machine-type>]
 ```
 
-The mutating commands also accept `--json`. Use the Codespace's stable `name` from `list`, rather than its editable display name. A connect response contains a BB host ID; follow that machine's provisioning with `bb machine show <host-id>`.
+The mutating commands also accept `--json`. Use the Codespace's stable `name` from `list`, rather than its editable display name. A connect response contains a BB host ID; follow that machine's provisioning with `bb machine show <host-id>`. `machine` without a type lists the machine types available for that Codespace; with a type it schedules the hardware change for the next time the Codespace starts.
 
-Stop is a mutating command that can interrupt running work. The CLI does not provide the sidebar's confirmation step; invoke it only when that stop is intended.
+Stop and delete are mutating commands that can interrupt or permanently remove work. The CLI does not provide the sidebar's confirmation step; invoke them only when intended.
 
 Sign out runs `gh auth logout --hostname github.com` on the BB server and returns the CLI and sidebar to their signed-out state; the Codespaces inventory refreshes and prompts for sign-in again. This signs the server's GitHub CLI out for every tool on that machine, not only for this plugin.
 

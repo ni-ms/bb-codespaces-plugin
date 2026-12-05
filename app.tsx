@@ -8,7 +8,7 @@ import {
 import { Button } from "./components/ui/button";
 import type { Codespace } from "./contract";
 import { MACHINE_PROVIDER_ID } from "./shared";
-import type { CardAction } from "./ui/codespace-card";
+import type { CardAction, ConfirmKind, PerformAction } from "./ui/codespace-card";
 import {
   AfterConnectingFooter,
   CodespaceListSection,
@@ -39,8 +39,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
   const [pending, setPending] = useState<{ name: string; action: CardAction } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmStop, setConfirmStop] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ name: string; kind: ConfirmKind } | null>(null);
   const pendingRef = useRef(false);
 
   const runAction = async (name: string, action: CardAction, task: () => Promise<void>) => {
@@ -51,8 +50,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
     setPending({ name, action });
     setActionError(null);
     setNotice(null);
-    setConfirmStop(null);
-    setConfirmDelete(null);
+    setConfirming(null);
     try {
       await task();
       await refresh();
@@ -64,7 +62,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
     }
   };
 
-  const perform = (action: "connect" | "start" | "reconnect" | "stop" | "delete", space: Codespace) =>
+  const perform = (action: PerformAction, space: Codespace) =>
     void runAction(space.name, action, async () => {
       if (action === "connect") {
         const { hostId } = await rpc.call("connect", { name: space.name });
@@ -73,6 +71,12 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
       }
       await rpc.call(action, { name: space.name });
       setNotice(noticeForAction(action, space.displayName));
+    });
+
+  const changeMachine = (space: Codespace, machine: string) =>
+    void runAction(space.name, "machine", async () => {
+      await rpc.call("change_machine", { name: space.name, machine });
+      setNotice(`Machine type change to ${machine} requested for ${space.displayName}. It applies the next time the Codespace starts.`);
     });
 
   const handleOpenTerminal = (space: Codespace) =>
@@ -88,7 +92,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
       }
     });
 
-  return { pending, actionError, notice, confirmStop, setConfirmStop, confirmDelete, setConfirmDelete, perform, handleOpenTerminal };
+  return { pending, actionError, notice, confirming, setConfirming, perform, changeMachine, handleOpenTerminal };
 }
 
 export function CodespacesPage() {
@@ -166,20 +170,12 @@ export function CodespacesPage() {
             searchId={searchId}
             disabled={blocked || !ready}
             pending={actions.pending}
-            confirmStop={actions.confirmStop}
-            confirmDelete={actions.confirmDelete}
+            confirming={actions.confirming}
             onQueryChange={setQuery}
             onPerform={actions.perform}
-            onRequestStop={name => {
-              actions.setConfirmDelete(null);
-              actions.setConfirmStop(name);
-            }}
-            onCancelStop={() => actions.setConfirmStop(null)}
-            onRequestDelete={name => {
-              actions.setConfirmStop(null);
-              actions.setConfirmDelete(name);
-            }}
-            onCancelDelete={() => actions.setConfirmDelete(null)}
+            onRequestConfirm={(kind, name) => actions.setConfirming({ name, kind })}
+            onCancelConfirm={() => actions.setConfirming(null)}
+            onChangeMachine={actions.changeMachine}
             onOpenTerminal={actions.handleOpenTerminal}
           />
         ) : null}
