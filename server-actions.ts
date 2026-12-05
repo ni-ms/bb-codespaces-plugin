@@ -212,3 +212,24 @@ export async function stopCodespace(deps: PluginActionDeps, name: string) {
     return { accepted: true };
   });
 }
+
+export async function deleteCodespace(deps: PluginActionDeps, name: string) {
+  validateCodespaceName(name);
+  const linked = await deps.exclusive(name, async () => {
+    const machine = await findLinkedMachine(deps, name);
+    if (!machine && (await resolveLiveClaim(deps, name))) {
+      throw new CodespacesError("BB machine setup is pending. Wait for setup to complete, or remove the pending machine in Settings → Machines before retrying.");
+    }
+    await findCodespace(deps.client, name, deps.signal);
+    return machine;
+  });
+  // Detach outside the lock: host removal can call back into this plugin's provider, which takes the same lock.
+  if (linked) {
+    await deps.bb.sdk.hosts.delete({ hostId: linked.host.id });
+  }
+  return deps.exclusive(name, async () => {
+    await deps.client.delete(name, deps.signal);
+    deps.changed();
+    return { accepted: true };
+  });
+}

@@ -69,6 +69,23 @@ test("stop requires confirmation and cancel leaves compute unchanged", async () 
   await slot.findByText(/Stop requested for Plugin development/);
 });
 
+test("delete requires confirmation and cancel leaves the Codespace unchanged", async () => {
+  let deletes = 0;
+  const slot = renderSlot({ component: CodespacesPage }, {}, {
+    rpc: { list: () => inventory(), delete: () => { deletes++; return { accepted: true }; } },
+  });
+  fireEvent.click(await slot.findByRole("button", { name: "Delete…" }));
+  assert.equal(deletes, 0);
+  assert.ok(slot.getByText(/permanently removed from GitHub/));
+  fireEvent.click(slot.getByRole("button", { name: "Cancel" }));
+  assert.equal(slot.queryByRole("button", { name: "Confirm delete" }), null);
+  assert.equal(deletes, 0);
+  fireEvent.click(slot.getByRole("button", { name: "Delete…" }));
+  fireEvent.click(slot.getByRole("button", { name: "Confirm delete" }));
+  await waitFor(() => assert.equal(deletes, 1));
+  await slot.findByText(/Delete requested for Plugin development/);
+});
+
 test("connect, start, reconnect, and resume update state cleanly", async () => {
   let current: Codespace[] = [{ ...space, state: "Shutdown" }];
   const slot = renderSlot({ component: CodespacesPage }, {}, {

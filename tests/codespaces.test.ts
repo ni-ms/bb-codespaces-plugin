@@ -98,24 +98,28 @@ test("auth, not-found, conflict, ssh, and generic CLI failures map cleanly", asy
   }
 });
 
-test("start and stop use explicit argv and reject injection before invoking gh", async () => {
+test("start, stop, and delete use explicit argv and reject injection before invoking gh", async () => {
   const calls: { argv: string[]; options?: CommandOptions }[] = [];
   const client = createCodespacesClient(async (argv, options) => { calls.push({ argv, options }); return success(); });
   const controller = new AbortController();
   await client.start("friendly-space", controller.signal);
   await client.stop("friendly-space", controller.signal);
+  await client.delete("friendly-space", controller.signal);
   assert.deepEqual(calls.map(call => call.argv), [
     ["api", "--hostname", "github.com", "--method", "POST", "/user/codespaces/friendly-space/start"],
     ["codespace", "stop", "--codespace", "friendly-space"],
+    ["codespace", "delete", "--codespace", "friendly-space", "--force"],
   ]);
   assert.equal(calls[0]?.options?.signal, controller.signal);
+  assert.equal(calls[2]?.options?.signal, controller.signal);
   for (const name of ["--all", "abc/stop", "space;false", "space\nfalse"]) {
     await assert.rejects(client.start(name));
     await assert.rejects(client.stop(name));
+    await assert.rejects(client.delete(name));
     assert.throws(() => client.executor(name));
     assert.throws(() => validateCodespaceName(name));
   }
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 
 test("remote shell quoting preserves arbitrary arguments without evaluation", () => {

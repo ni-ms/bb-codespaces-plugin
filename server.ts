@@ -6,6 +6,7 @@ import { rpcContract } from "./contract";
 import { registerCodespacesMachineProvider } from "./provider";
 import {
   connectCodespace,
+  deleteCodespace,
   readInventory,
   reconnectCodespace,
   startCodespace,
@@ -74,6 +75,7 @@ export async function createPlugin(
     start: (name: string) => startCodespace(deps, name),
     reconnect: (name: string) => reconnectCodespace(deps, name),
     stop: (name: string) => stopCodespace(deps, name),
+    delete: (name: string) => deleteCodespace(deps, name),
   };
 
   registerCodespacesMachineProvider(deps);
@@ -91,15 +93,16 @@ export async function createPlugin(
     start: ({ name }) => rpcAction(() => actionHandlers.start(name)),
     reconnect: ({ name }) => rpcAction(() => actionHandlers.reconnect(name)),
     stop: ({ name }) => rpcAction(() => actionHandlers.stop(name)),
+    delete: ({ name }) => rpcAction(() => actionHandlers.delete(name)),
   });
 
   bb.cli.register({
     name: "codespaces",
-    summary: "List, connect, start, and stop GitHub Codespaces as BB machines",
+    summary: "List, connect, start, stop, and delete GitHub Codespaces as BB machines",
     commands: [
       { name: "list", summary: "List Codespaces and BB links", usage: "bb codespaces list [--json]" },
       { name: "auth", summary: "Manage GitHub CLI sign-in for Codespaces", usage: "bb codespaces auth logout [--json]" },
-      ...(["connect", "start", "reconnect", "stop"] as const).map(name => ({
+      ...(["connect", "start", "reconnect", "stop", "delete"] as const).map(name => ({
         name,
         summary: `${name[0]!.toUpperCase()}${name.slice(1)} a Codespace`,
         usage: `bb codespaces ${name} <name> [--json]`,

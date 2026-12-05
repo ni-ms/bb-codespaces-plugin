@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { UrlLink } from "@get-bb/plugin-sdk/app";
 import { Button, buttonVariants } from "../components/ui/button";
 import { Icon } from "../components/ui/icon";
@@ -5,7 +6,7 @@ import type { Codespace } from "../contract";
 import { cn } from "../lib/utils";
 import { isRunningState, isStoppedState } from "./inventory";
 
-export type CardAction = "connect" | "start" | "reconnect" | "stop" | "terminal";
+export type CardAction = "connect" | "start" | "reconnect" | "stop" | "delete" | "terminal";
 
 const HOST_PHASE_LABELS: Record<string, string> = {
   removing: "Removing… · Finish removal in Settings → Machines.",
@@ -36,25 +37,27 @@ function hostSummaryLabel(space: Codespace): string {
   return byPhase ?? byStatus ?? "Check connection and setup in Settings → Machines.";
 }
 
-function StopConfirmPanel({
-  displayName,
+function ConfirmPanel({
+  label,
+  confirmLabel,
   disabled,
   onConfirm,
   onCancel,
+  children,
 }: {
-  displayName: string;
+  label: string;
+  confirmLabel: string;
   disabled: boolean;
   onConfirm: () => void;
   onCancel: () => void;
+  children: ReactNode;
 }) {
   return (
-    <div role="group" aria-label={`Confirm stop ${displayName}`} className="space-y-3 border-t border-border bg-muted/30 p-4 text-sm">
-      <p>
-        Stop <strong>{displayName}</strong>? Running agents, terminals, and development servers will be interrupted. Saved files remain.
-      </p>
+    <div role="group" aria-label={label} className="space-y-3 border-t border-border bg-muted/30 p-4 text-sm">
+      <p>{children}</p>
       <div className="flex gap-2">
         <Button size="sm" variant="destructive" disabled={disabled} onClick={onConfirm}>
-          Confirm stop
+          {confirmLabel}
         </Button>
         <Button size="sm" variant="outline" onClick={onCancel}>
           Cancel
@@ -142,6 +145,7 @@ function CodespaceCardActions({
   pendingAction,
   onPerform,
   onRequestStop,
+  onRequestDelete,
   onOpenTerminal,
 }: {
   space: Codespace;
@@ -149,6 +153,7 @@ function CodespaceCardActions({
   pendingAction: CardAction | null;
   onPerform: (action: "connect" | "start" | "reconnect" | "stop", space: Codespace) => void;
   onRequestStop: (name: string) => void;
+  onRequestDelete: (name: string) => void;
   onOpenTerminal: (space: Codespace) => void;
 }) {
   const running = isRunningState(space.state);
@@ -184,6 +189,12 @@ function CodespaceCardActions({
           {pendingAction === "stop" ? "Stopping…" : "Stop…"}
         </Button>
       ) : null}
+      {activeCompute ? (
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onRequestDelete(space.name)}>
+          <Icon name="Trash2" className="size-3.5" />
+          {pendingAction === "delete" ? "Deleting…" : "Delete…"}
+        </Button>
+      ) : null}
       <UrlLink href={space.url} className={buttonVariants({ variant: "ghost", size: "sm" })}>
         <Icon name="ExternalLink" className="size-3.5" />
         Open on GitHub
@@ -197,18 +208,24 @@ export function CodespaceCard({
   disabled,
   pendingAction,
   confirmingStop,
+  confirmingDelete,
   onPerform,
   onRequestStop,
   onCancelStop,
+  onRequestDelete,
+  onCancelDelete,
   onOpenTerminal,
 }: {
   space: Codespace;
   disabled: boolean;
   pendingAction: CardAction | null;
   confirmingStop: boolean;
-  onPerform: (action: "connect" | "start" | "reconnect" | "stop", space: Codespace) => void;
+  confirmingDelete: boolean;
+  onPerform: (action: "connect" | "start" | "reconnect" | "stop" | "delete", space: Codespace) => void;
   onRequestStop: (name: string) => void;
   onCancelStop: () => void;
+  onRequestDelete: (name: string) => void;
+  onCancelDelete: () => void;
   onOpenTerminal: (space: Codespace) => void;
 }) {
   return (
@@ -236,16 +253,31 @@ export function CodespaceCard({
           pendingAction={pendingAction}
           onPerform={onPerform}
           onRequestStop={onRequestStop}
+          onRequestDelete={onRequestDelete}
           onOpenTerminal={onOpenTerminal}
         />
       </div>
       {confirmingStop ? (
-        <StopConfirmPanel
-          displayName={space.displayName}
+        <ConfirmPanel
+          label={`Confirm stop ${space.displayName}`}
+          confirmLabel="Confirm stop"
           disabled={disabled}
           onConfirm={() => onPerform("stop", space)}
           onCancel={onCancelStop}
-        />
+        >
+          Stop <strong>{space.displayName}</strong>? Running agents, terminals, and development servers will be interrupted. Saved files remain.
+        </ConfirmPanel>
+      ) : null}
+      {confirmingDelete ? (
+        <ConfirmPanel
+          label={`Confirm delete ${space.displayName}`}
+          confirmLabel="Confirm delete"
+          disabled={disabled}
+          onConfirm={() => onPerform("delete", space)}
+          onCancel={onCancelDelete}
+        >
+          Delete <strong>{space.displayName}</strong>? The Codespace and its files are permanently removed from GitHub. This cannot be undone.
+        </ConfirmPanel>
       ) : null}
     </li>
   );

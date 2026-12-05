@@ -195,6 +195,10 @@ export function createCodespacesClient(run: CommandRunner = runGh) {
       validateCodespaceName(name);
       await checked(["codespace", "stop", "--codespace", name], { signal, timeoutMs: 120_000 });
     },
+    async delete(name: string, signal?: AbortSignal): Promise<void> {
+      validateCodespaceName(name);
+      await checked(["codespace", "delete", "--codespace", name, "--force"], { signal, timeoutMs: 120_000 });
+    },
     executor: (name: string, options?: ExecutorOptions) => createExecutorForCodespace(run, name, options),
     async repositories(signal?: AbortSignal) {
       const result = await checked(["api", "--hostname", "github.com", "/user/repos?per_page=100&sort=updated&direction=desc"], { signal });

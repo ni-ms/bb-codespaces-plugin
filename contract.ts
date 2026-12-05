@@ -69,4 +69,8 @@ export const rpcContract = defineRpcContract({
     input: z.object({ name: codespaceNameSchema }).strict(),
     output: z.object({ accepted: z.boolean() }),
   },
+  delete: {
+    input: z.object({ name: codespaceNameSchema }).strict(),
+    output: z.object({ accepted: z.boolean() }),
+  },
 });

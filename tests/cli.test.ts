@@ -16,6 +16,7 @@ const actions = {
   start: async () => ({ accepted: true }),
   reconnect: async () => ({ accepted: true }),
   stop: async () => ({ accepted: true }),
+  delete: async () => ({ accepted: true }),
 };
 
 test("CLI covers successful JSON inventory and fixed fallbacks", async () => {

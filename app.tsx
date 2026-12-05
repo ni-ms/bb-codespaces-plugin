@@ -23,9 +23,10 @@ import { formatError, isRunningState, isStoppedState, openCodespaceTerminal, use
 
 export { CreateCodespaceForm, GitHubSignIn };
 
-function noticeForAction(action: "start" | "reconnect" | "stop", displayName: string): string {
+function noticeForAction(action: "start" | "reconnect" | "stop" | "delete", displayName: string): string {
   const map = {
     stop: `Stop requested for ${displayName}. Saved files remain in the Codespace.`,
+    delete: `Delete requested for ${displayName}. The Codespace and its files will be removed from GitHub.`,
     reconnect: `Reconnect requested for ${displayName}. Follow progress in Settings → Machines or refresh.`,
     start: `Start requested for ${displayName}. Refresh to check its state.`,
   };
@@ -39,6 +40,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmStop, setConfirmStop] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const pendingRef = useRef(false);
 
   const runAction = async (name: string, action: CardAction, task: () => Promise<void>) => {
@@ -50,6 +52,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
     setActionError(null);
     setNotice(null);
     setConfirmStop(null);
+    setConfirmDelete(null);
     try {
       await task();
       await refresh();
@@ -61,7 +64,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
     }
   };
 
-  const perform = (action: "connect" | "start" | "reconnect" | "stop", space: Codespace) =>
+  const perform = (action: "connect" | "start" | "reconnect" | "stop" | "delete", space: Codespace) =>
     void runAction(space.name, action, async () => {
       if (action === "connect") {
         const { hostId } = await rpc.call("connect", { name: space.name });
@@ -85,7 +88,7 @@ function usePageActions(refresh: () => Promise<void>, rpc: ReturnType<typeof use
       }
     });
 
-  return { pending, actionError, notice, confirmStop, setConfirmStop, perform, handleOpenTerminal };
+  return { pending, actionError, notice, confirmStop, setConfirmStop, confirmDelete, setConfirmDelete, perform, handleOpenTerminal };
 }
 
 export function CodespacesPage() {
@@ -164,10 +167,19 @@ export function CodespacesPage() {
             disabled={blocked || !ready}
             pending={actions.pending}
             confirmStop={actions.confirmStop}
+            confirmDelete={actions.confirmDelete}
             onQueryChange={setQuery}
             onPerform={actions.perform}
-            onRequestStop={actions.setConfirmStop}
+            onRequestStop={name => {
+              actions.setConfirmDelete(null);
+              actions.setConfirmStop(name);
+            }}
             onCancelStop={() => actions.setConfirmStop(null)}
+            onRequestDelete={name => {
+              actions.setConfirmStop(null);
+              actions.setConfirmDelete(name);
+            }}
+            onCancelDelete={() => actions.setConfirmDelete(null)}
             onOpenTerminal={actions.handleOpenTerminal}
           />
         ) : null}
