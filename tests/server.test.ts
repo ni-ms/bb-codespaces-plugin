@@ -21,6 +21,10 @@ const space: Codespace = {
   hostStatus: null,
   hostPhase: null,
 };
+const machineOptions = [
+  { name: "basicLinux32gb", displayName: "2 cores", cpus: 2, memoryBytes: 8589934592 },
+  { name: "standardLinux32gb", displayName: "4 cores", cpus: 4, memoryBytes: 17179869184 },
+];
 const report = { step(_text: string) {}, log(_text: string) {} };
 const resource = { name: space.name, key: "stable-enrollment-key" };
 
@@ -30,6 +34,8 @@ function defaultClient(transportCalls: string[]): CodespacesClient {
     async start(name) { transportCalls.push(`start:${name}`); },
     async stop(name) { transportCalls.push(`stop:${name}`); },
     async delete(name) { transportCalls.push(`delete:${name}`); },
+    async codespaceMachines() { return machineOptions; },
+    async changeMachine(name, machine) { transportCalls.push(`machine:${name}:${machine}`); },
     executor(name) { transportCalls.push(`executor:${name}`); return { exec: async () => ({ exitCode: 0 }) }; },
     async repositories() { return { repositories: ["owner/repo"], truncated: false }; },
     async machines() { return [{ name: "basicLinux32gb", displayName: "2 cores", cpus: 2, memoryBytes: 8589934592 }]; },
@@ -363,6 +369,28 @@ test("delete detaches a linked BB machine then removes the Codespace, and delete
   await createPlugin(pending.bb, pending.client);
   await assert.rejects(pending.harness.behavior.callRpc("delete", { name: space.name }), /pending/);
   assert.deepEqual(pending.transportCalls.filter(call => call !== "list"), []);
+});
+
+test("machine type changes validate availability and skip no-op changes", async t => {
+  const { bb, harness, client, transportCalls } = fixture(t);
+  await createPlugin(bb, client);
+  assert.deepEqual(await harness.behavior.callRpc("codespace_machines", { name: space.name }), { machines: machineOptions });
+  assert.deepEqual(await harness.behavior.callRpc("change_machine", { name: space.name, machine: "standardLinux32gb" }), { accepted: true });
+  assert.deepEqual(await harness.behavior.callRpc("change_machine", { name: space.name, machine: space.machineName }), { accepted: true });
+  await assert.rejects(harness.behavior.callRpc("change_machine", { name: space.name, machine: "premiumLinux" }), /not available/);
+  await assert.rejects(harness.behavior.callRpc("change_machine", { name: "unlisted-space", machine: "standardLinux32gb" }), /not found/);
+  assert.deepEqual(transportCalls.filter(call => call !== "list"), [`machine:${space.name}:standardLinux32gb`]);
+
+  const list = await harness.behavior.runCli(["machine", space.name]);
+  assert.equal(list.exitCode, 0);
+  assert.equal(list.stdout, "basicLinux32gb\t2 cores\nstandardLinux32gb\t4 cores");
+  const listJson = await harness.behavior.runCli(["machine", space.name, "--json"]);
+  assert.deepEqual(JSON.parse(listJson.stdout), { machines: machineOptions });
+  const change = await harness.behavior.runCli(["machine", space.name, "standardLinux32gb"]);
+  assert.match(change.stdout, /Codespace operation accepted/);
+  const invalid = await harness.behavior.runCli(["machine", space.name, "--all"]);
+  assert.equal(invalid.exitCode, 1);
+  assert.match(invalid.stderr, /Invalid machine type/);
 });
 
 test("stale claims without live creating hosts self-heal cleanly", async t => {

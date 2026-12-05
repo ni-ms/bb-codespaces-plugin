@@ -1,11 +1,16 @@
 import type { createAuthManager } from "./auth";
 import { CodespacesError } from "./codespaces";
-import type { Inventory } from "./contract";
+import type { CodespaceMachine, Inventory } from "./contract";
 
 export type CliActions = Record<
   "connect" | "start" | "reconnect" | "stop" | "delete",
   (name: string) => Promise<{ hostId?: string; accepted?: boolean }>
 >;
+
+export type CliMachineActions = {
+  list: (name: string) => Promise<CodespaceMachine[]>;
+  change: (name: string, machine: string) => Promise<{ accepted: boolean }>;
+};
 
 export const CLI_USAGE = [
   "Usage:",
@@ -16,7 +21,9 @@ export const CLI_USAGE = [
   "  bb codespaces reconnect <name> [--json]",
   "  bb codespaces stop <name> [--json]",
   "  bb codespaces delete <name> [--json]",
+  "  bb codespaces machine <name> [<type>] [--json]",
   "Stop interrupts remote processes. Removing a BB connection preserves the Codespace. Delete permanently removes the Codespace.",
+  "Machine lists the types a Codespace can use; with a type it changes the machine, applied the next time the Codespace starts.",
 ].join("\n");
 
 function formatListCliOutput(result: Inventory, json: boolean) {
@@ -43,15 +50,34 @@ function formatActionCliOutput(result: { hostId?: string; accepted?: boolean }, 
   return { exitCode: 0, stdout };
 }
 
-async function dispatchCliCommand(
-  args: string[],
-  json: boolean,
-  auth: ReturnType<typeof createAuthManager>,
-  inventory: () => Promise<Inventory>,
-  actions: CliActions,
-) {
+function formatMachinesCliOutput(machines: CodespaceMachine[], json: boolean) {
+  if (json) {
+    return { exitCode: 0, stdout: JSON.stringify({ machines }) };
+  }
+  const lines = machines.map(item => `${item.name}\t${item.displayName || `${item.cpus} cores, ${Math.round(item.memoryBytes / 1024 ** 3)} GB RAM`}`);
+  return { exitCode: 0, stdout: lines.join("\n") || "No machine types are available for this Codespace." };
+}
+
+async function dispatchMachineCommand(name: string, machine: string | undefined, json: boolean, machines: CliMachineActions) {
+  if (machine === undefined) {
+    return formatMachinesCliOutput(await machines.list(name), json);
+  }
+  return formatActionCliOutput(await machines.change(name, machine), json);
+}
+
+type CliHandlers = {
+  auth: ReturnType<typeof createAuthManager>;
+  inventory: () => Promise<Inventory>;
+  actions: CliActions;
+  machines: CliMachineActions;
+};
+
+async function dispatchCliCommand(args: string[], json: boolean, { auth, inventory, actions, machines }: CliHandlers) {
   if (args[0] === "list" && args.length === 1) {
     return formatListCliOutput(await inventory(), json);
+  }
+  if (args[0] === "machine" && (args.length === 2 || args.length === 3)) {
+    return dispatchMachineCommand(args[1]!, args[2], json, machines);
   }
   if (args.length === 2 && args[0]! in actions) {
     const result = await actions[args[0] as keyof CliActions](args[1]!);
@@ -68,6 +94,7 @@ export function createCliHandler(
   auth: ReturnType<typeof createAuthManager>,
   inventory: () => Promise<Inventory>,
   actions: CliActions,
+  machines: CliMachineActions,
 ) {
   return async (argv: string[]) => {
     const json = argv.includes("--json");
@@ -76,7 +103,7 @@ export function createCliHandler(
       return { exitCode: 0, stdout: CLI_USAGE };
     }
     try {
-      return await dispatchCliCommand(args, json, auth, inventory, actions);
+      return await dispatchCliCommand(args, json, { auth, inventory, actions, machines });
     } catch (error) {
       const message = error instanceof CodespacesError
         ? error.message

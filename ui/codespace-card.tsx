@@ -5,8 +5,11 @@ import { Icon } from "../components/ui/icon";
 import type { Codespace } from "../contract";
 import { cn } from "../lib/utils";
 import { isRunningState, isStoppedState } from "./inventory";
+import { MachinePanel } from "./machine-panel";
 
-export type CardAction = "connect" | "start" | "reconnect" | "stop" | "delete" | "terminal";
+export type CardAction = "connect" | "start" | "reconnect" | "stop" | "delete" | "machine" | "terminal";
+export type ConfirmKind = "stop" | "delete" | "machine";
+export type PerformAction = "connect" | "start" | "reconnect" | "stop" | "delete";
 
 const HOST_PHASE_LABELS: Record<string, string> = {
   removing: "Removing… · Finish removal in Settings → Machines.",
@@ -144,16 +147,14 @@ function CodespaceCardActions({
   disabled,
   pendingAction,
   onPerform,
-  onRequestStop,
-  onRequestDelete,
+  onRequestConfirm,
   onOpenTerminal,
 }: {
   space: Codespace;
   disabled: boolean;
   pendingAction: CardAction | null;
-  onPerform: (action: "connect" | "start" | "reconnect" | "stop", space: Codespace) => void;
-  onRequestStop: (name: string) => void;
-  onRequestDelete: (name: string) => void;
+  onPerform: (action: PerformAction, space: Codespace) => void;
+  onRequestConfirm: (kind: ConfirmKind, name: string) => void;
   onOpenTerminal: (space: Codespace) => void;
 }) {
   const running = isRunningState(space.state);
@@ -184,13 +185,19 @@ function CodespaceCardActions({
         </Button>
       ) : null}
       {running && activeCompute ? (
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onRequestStop(space.name)}>
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onRequestConfirm("stop", space.name)}>
           <Icon name="Square" className="size-3.5" />
           {pendingAction === "stop" ? "Stopping…" : "Stop…"}
         </Button>
       ) : null}
       {activeCompute ? (
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onRequestDelete(space.name)}>
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onRequestConfirm("machine", space.name)}>
+          <Icon name="Cpu" className="size-3.5" />
+          {pendingAction === "machine" ? "Changing machine…" : "Machine…"}
+        </Button>
+      ) : null}
+      {activeCompute ? (
+        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onRequestConfirm("delete", space.name)}>
           <Icon name="Trash2" className="size-3.5" />
           {pendingAction === "delete" ? "Deleting…" : "Delete…"}
         </Button>
@@ -207,25 +214,21 @@ export function CodespaceCard({
   space,
   disabled,
   pendingAction,
-  confirmingStop,
-  confirmingDelete,
+  confirming,
   onPerform,
-  onRequestStop,
-  onCancelStop,
-  onRequestDelete,
-  onCancelDelete,
+  onRequestConfirm,
+  onCancelConfirm,
+  onChangeMachine,
   onOpenTerminal,
 }: {
   space: Codespace;
   disabled: boolean;
   pendingAction: CardAction | null;
-  confirmingStop: boolean;
-  confirmingDelete: boolean;
-  onPerform: (action: "connect" | "start" | "reconnect" | "stop" | "delete", space: Codespace) => void;
-  onRequestStop: (name: string) => void;
-  onCancelStop: () => void;
-  onRequestDelete: (name: string) => void;
-  onCancelDelete: () => void;
+  confirming: ConfirmKind | null;
+  onPerform: (action: PerformAction, space: Codespace) => void;
+  onRequestConfirm: (kind: ConfirmKind, name: string) => void;
+  onCancelConfirm: () => void;
+  onChangeMachine: (space: Codespace, machine: string) => void;
   onOpenTerminal: (space: Codespace) => void;
 }) {
   return (
@@ -252,32 +255,39 @@ export function CodespaceCard({
           disabled={disabled}
           pendingAction={pendingAction}
           onPerform={onPerform}
-          onRequestStop={onRequestStop}
-          onRequestDelete={onRequestDelete}
+          onRequestConfirm={onRequestConfirm}
           onOpenTerminal={onOpenTerminal}
         />
       </div>
-      {confirmingStop ? (
+      {confirming === "stop" ? (
         <ConfirmPanel
           label={`Confirm stop ${space.displayName}`}
           confirmLabel="Confirm stop"
           disabled={disabled}
           onConfirm={() => onPerform("stop", space)}
-          onCancel={onCancelStop}
+          onCancel={onCancelConfirm}
         >
           Stop <strong>{space.displayName}</strong>? Running agents, terminals, and development servers will be interrupted. Saved files remain.
         </ConfirmPanel>
       ) : null}
-      {confirmingDelete ? (
+      {confirming === "delete" ? (
         <ConfirmPanel
           label={`Confirm delete ${space.displayName}`}
           confirmLabel="Confirm delete"
           disabled={disabled}
           onConfirm={() => onPerform("delete", space)}
-          onCancel={onCancelDelete}
+          onCancel={onCancelConfirm}
         >
           Delete <strong>{space.displayName}</strong>? The Codespace and its files are permanently removed from GitHub. This cannot be undone.
         </ConfirmPanel>
+      ) : null}
+      {confirming === "machine" ? (
+        <MachinePanel
+          space={space}
+          disabled={disabled}
+          onConfirm={machine => onChangeMachine(space, machine)}
+          onCancel={onCancelConfirm}
+        />
       ) : null}
     </li>
   );

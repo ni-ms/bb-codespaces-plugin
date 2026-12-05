@@ -26,13 +26,15 @@ This BB plugin creates and connects GitHub Codespaces, manages their BB machine 
 ├── remote-exec.ts              SSH command construction, preflight, cleanup, redacted diagnostics
 ├── auth.ts                     GitHub device authorization state machine
 ├── provider.ts                 BB machine-provider lifecycle implementation
-├── server-actions.ts           Connect/start/reconnect/stop use cases and inventory projection
+├── server-actions.ts           Connect/start/reconnect/stop/delete use cases and inventory projection
+├── server-machine-actions.ts   Per-Codespace machine listing and machine-type change use cases
 ├── server-support.ts           Claims, locks, readiness polling, creation journal, host lookups
 ├── cli.ts                      CLI parsing and output formatting
 ├── ui/
 │   ├── inventory.ts            Inventory hook, refresh synchronization, terminal launcher
 │   ├── codespace-card.tsx      Codespace status and lifecycle/terminal actions
 │   ├── codespace-page-parts.tsx Page sections, notices, list, empty states
+│   ├── machine-panel.tsx       Inline machine-type picker and confirmation panel
 │   ├── create-codespace-form.tsx Creation state and submission idempotency
 │   ├── create-form-fields.tsx   Repository/machine loaders and form controls
 │   └── github-sign-in.tsx      Device authorization UI and polling

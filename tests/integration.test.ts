@@ -10,13 +10,14 @@ import "./dom.ts";
 import { CodespacesPage } from "../app.tsx";
 import { createPlugin } from "../server.ts";
 import { createCodespacesClient } from "../codespaces.ts";
-import type { Codespace, Inventory, rpcContract } from "../contract.ts";
+import type { Codespace, CodespaceMachine, Inventory, rpcContract } from "../contract.ts";
 
 test("integration: full disconnect, reconnect, removal, and in-plugin terminal workflow", async t => {
   const fakeHome = await mkdtemp(join(tmpdir(), "bb-codespaces-int-"));
   t.after(async () => { await rm(fakeHome, { recursive: true, force: true }); });
 
   let remoteState: "Available" | "Shutdown" = "Available";
+  let machineName = "basicLinux32gb";
   let hostPhase: "creating" | "active" | "suspended" | "removing" | "destroyed" = "active";
   let hostStatus: "connected" | "disconnected" = "connected";
   let currentHostId: string | null = null;
@@ -33,11 +34,27 @@ test("integration: full disconnect, reconnect, removal, and in-plugin terminal w
             display_name: "Integration Space",
             state: remoteState,
             repository: { full_name: "owner/integration" },
-            machine: { name: "basicLinux32gb" },
+            machine: { name: machineName },
           }],
         }),
         stderr: "",
       };
+    }
+    if (argv[0] === "api" && argv.at(-1) === "/user/codespaces/int-space-1/machines") {
+      return {
+        exitCode: 0,
+        stdout: JSON.stringify({
+          machines: [
+            { name: "basicLinux32gb", display_name: "2 cores", cpus: 2, memory_in_bytes: 8589934592 },
+            { name: "standardLinux32gb", display_name: "4 cores", cpus: 4, memory_in_bytes: 17179869184 },
+          ],
+        }),
+        stderr: "",
+      };
+    }
+    if (argv[0] === "codespace" && argv[1] === "edit") {
+      machineName = "standardLinux32gb";
+      return { exitCode: 0, stdout: "", stderr: "" };
     }
     if (argv.includes("--method") && argv.includes("POST") && argv.at(-1)?.endsWith("/start")) {
       remoteState = "Available";
@@ -139,6 +156,8 @@ test("integration: full disconnect, reconnect, removal, and in-plugin terminal w
       reconnect: async input => (await harness.behavior.callRpc("reconnect", input)) as { accepted: boolean },
       stop: async input => (await harness.behavior.callRpc("stop", input)) as { accepted: boolean },
       delete: async input => (await harness.behavior.callRpc("delete", input)) as { accepted: boolean },
+      codespace_machines: async input => (await harness.behavior.callRpc("codespace_machines", input)) as { machines: CodespaceMachine[] },
+      change_machine: async input => (await harness.behavior.callRpc("change_machine", input)) as { accepted: boolean },
       auth_status: async () => ({ status: "success", code: null, url: null, message: "Signed in." }),
       auth_begin: async () => ({ status: "idle", code: null, url: null, message: null }),
       auth_cancel: async () => ({ status: "idle", code: null, url: null, message: null }),
@@ -169,6 +188,13 @@ test("integration: full disconnect, reconnect, removal, and in-plugin terminal w
   fireEvent.click(page.getByRole("button", { name: "Terminal" }));
   await page.findByRole("button", { name: "Stop…" });
   assert.equal(termCalls.length, 1);
+
+  fireEvent.click(page.getByRole("button", { name: "Machine…" }));
+  await page.findByRole("option", { name: /standardLinux32gb/ });
+  fireEvent.change(page.getByLabelText("New machine type"), { target: { value: "standardLinux32gb" } });
+  fireEvent.click(page.getByRole("button", { name: "Change machine" }));
+  await page.findByText(/Machine type change to standardLinux32gb requested/);
+  assert.equal(machineName, "standardLinux32gb");
 
   remoteState = "Shutdown";
   hostStatus = "disconnected";

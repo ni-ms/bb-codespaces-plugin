@@ -86,6 +86,105 @@ test("delete requires confirmation and cancel leaves the Codespace unchanged", a
   await slot.findByText(/Delete requested for Plugin development/);
 });
 
+test("machine panel loads choices, only enables real changes, and requests the new type", async () => {
+  const changes: unknown[] = [];
+  const machines = [
+    { name: "basicLinux32gb", displayName: "", cpus: 2, memoryBytes: 8589934592 },
+    { name: "standardLinux32gb", displayName: "4 cores", cpus: 4, memoryBytes: 17179869184 },
+  ];
+  const slot = renderSlot({ component: CodespacesPage }, {}, {
+    rpc: {
+      list: () => inventory(),
+      codespace_machines: () => ({ machines }),
+      change_machine: (input: unknown) => { changes.push(input); return { accepted: true }; },
+    },
+  });
+  fireEvent.click(await slot.findByRole("button", { name: "Machine…" }));
+  await slot.findByRole("option", { name: /basicLinux32gb · 2 cores, 8 GB RAM \(current\)/ });
+  const confirm = slot.getByRole("button", { name: "Change machine" });
+  assert.equal((confirm as HTMLButtonElement).disabled, true);
+  fireEvent.click(slot.getByRole("button", { name: "Cancel" }));
+  assert.equal(slot.queryByRole("button", { name: "Change machine" }), null);
+
+  fireEvent.click(slot.getByRole("button", { name: "Machine…" }));
+  await slot.findByRole("option", { name: /standardLinux32gb · 4 cores/ });
+  fireEvent.change(slot.getByLabelText("New machine type"), { target: { value: "standardLinux32gb" } });
+  fireEvent.click(slot.getByRole("button", { name: "Change machine" }));
+  await waitFor(() => assert.deepEqual(changes, [{ name: space.name, machine: "standardLinux32gb" }]));
+  await slot.findByText(/Machine type change to standardLinux32gb requested/);
+});
+
+test("machine panel shows load errors and opening it closes other confirmations", async () => {
+  const slot = renderSlot({ component: CodespacesPage }, {}, {
+    rpc: { list: () => inventory(), codespace_machines: () => { throw new Error("No machines for you."); } },
+  });
+  fireEvent.click(await slot.findByRole("button", { name: "Stop…" }));
+  assert.ok(slot.getByRole("button", { name: "Confirm stop" }));
+  fireEvent.click(slot.getByRole("button", { name: "Machine…" }));
+  assert.equal(slot.queryByRole("button", { name: "Confirm stop" }), null);
+  await slot.findByText(/No machines for you/);
+  await slot.findByRole("option", { name: "Could not load machine types" });
+  cleanup();
+
+  const machines = [
+    { name: "basicLinux32gb", displayName: "2 cores", cpus: 2, memoryBytes: 8589934592 },
+    { name: "standardLinux32gb", displayName: "4 cores", cpus: 4, memoryBytes: 17179869184 },
+  ];
+  const emptySlot = renderSlot({ component: CodespacesPage }, {}, {
+    rpc: { list: () => inventory(), codespace_machines: () => ({ machines: [] }) },
+  });
+  fireEvent.click(await emptySlot.findByRole("button", { name: "Machine…" }));
+  await emptySlot.findByRole("option", { name: "No machine types available" });
+  assert.equal((emptySlot.getByLabelText("New machine type") as HTMLSelectElement).disabled, true);
+  cleanup();
+
+  const missingCurrent = renderSlot({ component: CodespacesPage }, {}, {
+    rpc: {
+      list: () => inventory([
+        { ...space, name: "unknown-machine", displayName: "Unknown machine", machineName: "Unknown" },
+        { ...space, name: "blank-machine", displayName: "Blank machine", machineName: "" },
+        { ...space, name: "legacy-machine", displayName: "Legacy machine", machineName: "legacyLinux" },
+      ]),
+      codespace_machines: () => ({ machines }),
+    },
+  });
+  const buttons = await missingCurrent.findAllByRole("button", { name: "Machine…" });
+  fireEvent.click(buttons[0]!);
+  await missingCurrent.findByRole("option", { name: "Choose a machine type" });
+  fireEvent.change(missingCurrent.getByLabelText("New machine type"), { target: { value: "basicLinux32gb" } });
+  assert.equal((missingCurrent.getByRole("button", { name: "Change machine" }) as HTMLButtonElement).disabled, false);
+
+  fireEvent.click(buttons[1]!);
+  await missingCurrent.findByRole("option", { name: "Choose a machine type" });
+
+  fireEvent.click(buttons[2]!);
+  await missingCurrent.findByRole("option", { name: "legacyLinux (current)" });
+  cleanup();
+
+  let resolveLate!: (value: { machines: typeof machines }) => void;
+  let rejectLate!: (reason: Error) => void;
+  let call = 0;
+  const lateSlot = renderSlot({ component: CodespacesPage }, {}, {
+    rpc: {
+      list: () => inventory(),
+      codespace_machines: () => {
+        call++;
+        return call === 1
+          ? new Promise(resolve => { resolveLate = resolve; })
+          : new Promise((_, reject) => { rejectLate = reject; });
+      },
+    },
+  });
+  fireEvent.click(await lateSlot.findByRole("button", { name: "Machine…" }));
+  fireEvent.click(lateSlot.getByRole("button", { name: "Cancel" }));
+  await act(async () => { resolveLate({ machines }); });
+  fireEvent.click(lateSlot.getByRole("button", { name: "Machine…" }));
+  fireEvent.click(lateSlot.getByRole("button", { name: "Cancel" }));
+  await act(async () => { rejectLate(new Error("late failure")); });
+  assert.equal(lateSlot.queryByText("late failure"), null);
+  cleanup();
+});
+
 test("connect, start, reconnect, and resume update state cleanly", async () => {
   let current: Codespace[] = [{ ...space, state: "Shutdown" }];
   const slot = renderSlot({ component: CodespacesPage }, {}, {

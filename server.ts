@@ -4,6 +4,7 @@ import { createCliHandler } from "./cli";
 import { CodespacesError, createCodespacesClient, runGh, type CodespacesClient } from "./codespaces";
 import { rpcContract } from "./contract";
 import { registerCodespacesMachineProvider } from "./provider";
+import { changeCodespaceMachine, listCodespaceMachines } from "./server-machine-actions";
 import {
   connectCodespace,
   deleteCodespace,
@@ -77,6 +78,10 @@ export async function createPlugin(
     stop: (name: string) => stopCodespace(deps, name),
     delete: (name: string) => deleteCodespace(deps, name),
   };
+  const machineHandlers = {
+    list: (name: string) => listCodespaceMachines(deps, name),
+    change: (name: string, machine: string) => changeCodespaceMachine(deps, name, machine),
+  };
 
   registerCodespacesMachineProvider(deps);
 
@@ -94,11 +99,13 @@ export async function createPlugin(
     reconnect: ({ name }) => rpcAction(() => actionHandlers.reconnect(name)),
     stop: ({ name }) => rpcAction(() => actionHandlers.stop(name)),
     delete: ({ name }) => rpcAction(() => actionHandlers.delete(name)),
+    codespace_machines: ({ name }) => rpcAction(async () => ({ machines: await machineHandlers.list(name) })),
+    change_machine: ({ name, machine }) => rpcAction(() => machineHandlers.change(name, machine)),
   });
 
   bb.cli.register({
     name: "codespaces",
-    summary: "List, connect, start, stop, and delete GitHub Codespaces as BB machines",
+    summary: "List, connect, start, stop, resize, and delete GitHub Codespaces as BB machines",
     commands: [
       { name: "list", summary: "List Codespaces and BB links", usage: "bb codespaces list [--json]" },
       { name: "auth", summary: "Manage GitHub CLI sign-in for Codespaces", usage: "bb codespaces auth logout [--json]" },
@@ -107,8 +114,9 @@ export async function createPlugin(
         summary: `${name[0]!.toUpperCase()}${name.slice(1)} a Codespace`,
         usage: `bb codespaces ${name} <name> [--json]`,
       })),
+      { name: "machine", summary: "List or change a Codespace's machine type", usage: "bb codespaces machine <name> [<type>] [--json]" },
     ],
-    run: createCliHandler(auth, inventory, actionHandlers),
+    run: createCliHandler(auth, inventory, actionHandlers, machineHandlers),
   });
 }
 

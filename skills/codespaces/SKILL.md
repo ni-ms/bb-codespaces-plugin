@@ -1,13 +1,13 @@
 ---
 name: codespaces
-description: Sign in to GitHub, sign out, create or list Codespaces, connect one as a BB machine, and start or stop it through the Codespaces plugin.
+description: Sign in to GitHub, sign out, create or list Codespaces, connect one as a BB machine, change its machine type, and start, stop, or delete it through the Codespaces plugin.
 ---
 
 # Codespaces for BB
 
 This plugin manages GitHub Codespaces using `gh` on the BB server. It adds a
-Codespaces sidebar page, in-plugin sign-in and creation, and a machine provider.
-It does not delete Codespaces.
+Codespaces sidebar page, in-plugin sign-in and creation, machine resizing,
+deletion, and a machine provider.
 
 ## Sign in and sign out
 
@@ -87,6 +87,19 @@ stops go through BB's suspension lifecycle; unlinked stops go directly to GitHub
 Removing a BB machine detaches it without deleting or stopping the GitHub
 Codespace. Normal BB-managed environment cleanup can still remove its managed
 worktrees. Never translate a request to disconnect BB into a GitHub deletion.
+
+## Machine type
+
+```sh
+bb codespaces machine <codespace-name> --json
+bb codespaces machine <codespace-name> <machine-type> --json
+```
+
+Without a type, lists the machine types the Codespace can use. With a type, it
+changes the Codespace's hardware; the change applies the next time the
+Codespace starts, so a running Codespace keeps its current machine until it is
+stopped and started again. Files are preserved. Larger machines consume compute
+allowance faster, so change it only when the user asks.
 
 ## Delete
 

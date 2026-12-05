@@ -12,11 +12,17 @@ test("Codespace names cannot inject CLI flags, shell fragments, or API paths", (
 });
 
 test("mutation contracts reject unexpected configuration and credentials", () => {
-  for (const method of ["connect", "start", "stop", "delete"] as const) {
+  for (const method of ["connect", "start", "stop", "delete", "codespace_machines"] as const) {
     const schema = rpcContract[method].input;
     assert.equal(schema.safeParse({ name: "friendly-space", token: "never-store-this" }).success, false);
     assert.equal(schema.safeParse({ name: "friendly-space" }).success, true);
   }
+  const machineInput = rpcContract.change_machine.input;
+  assert.equal(machineInput.safeParse({ name: "friendly-space", machine: "basicLinux32gb", token: "never-store-this" }).success, false);
+  for (const machine of ["", "--all", "-bad", "a b", "a;b"]) {
+    assert.equal(machineInput.safeParse({ name: "friendly-space", machine }).success, false, machine);
+  }
+  assert.equal(machineInput.safeParse({ name: "friendly-space", machine: "basicLinux32gb" }).success, true);
 });
 
 test("plugin imports only the public SDK and declared public packages", () => {

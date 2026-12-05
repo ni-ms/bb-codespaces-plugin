@@ -5,7 +5,7 @@ import { Icon } from "../components/ui/icon";
 import { Input } from "../components/ui/input";
 import type { Codespace } from "../contract";
 import { cn } from "../lib/utils";
-import { CodespaceCard, type CardAction } from "./codespace-card";
+import { CodespaceCard, type CardAction, type ConfirmKind, type PerformAction } from "./codespace-card";
 import { isRunningState } from "./inventory";
 
 export function EmptyState({ children }: { children: ReactNode }) {
@@ -127,14 +127,12 @@ export function CodespaceListSection({
   searchId,
   disabled,
   pending,
-  confirmStop,
-  confirmDelete,
+  confirming,
   onQueryChange,
   onPerform,
-  onRequestStop,
-  onCancelStop,
-  onRequestDelete,
-  onCancelDelete,
+  onRequestConfirm,
+  onCancelConfirm,
+  onChangeMachine,
   onOpenTerminal,
 }: {
   spaces: Codespace[];
@@ -142,14 +140,12 @@ export function CodespaceListSection({
   searchId: string;
   disabled: boolean;
   pending: { name: string; action: CardAction } | null;
-  confirmStop: string | null;
-  confirmDelete: string | null;
+  confirming: { name: string; kind: ConfirmKind } | null;
   onQueryChange: (value: string) => void;
-  onPerform: (action: "connect" | "start" | "reconnect" | "stop" | "delete", space: Codespace) => void;
-  onRequestStop: (name: string) => void;
-  onCancelStop: () => void;
-  onRequestDelete: (name: string) => void;
-  onCancelDelete: () => void;
+  onPerform: (action: PerformAction, space: Codespace) => void;
+  onRequestConfirm: (kind: ConfirmKind, name: string) => void;
+  onCancelConfirm: () => void;
+  onChangeMachine: (space: Codespace, machine: string) => void;
   onOpenTerminal: (space: Codespace) => void;
 }) {
   const filtered = spaces.filter(space =>
@@ -192,13 +188,11 @@ export function CodespaceListSection({
               space={space}
               disabled={disabled}
               pendingAction={pending?.name === space.name ? pending.action : null}
-              confirmingStop={confirmStop === space.name}
-              confirmingDelete={confirmDelete === space.name}
+              confirming={confirming?.name === space.name ? confirming.kind : null}
               onPerform={onPerform}
-              onRequestStop={onRequestStop}
-              onCancelStop={onCancelStop}
-              onRequestDelete={onRequestDelete}
-              onCancelDelete={onCancelDelete}
+              onRequestConfirm={onRequestConfirm}
+              onCancelConfirm={onCancelConfirm}
+              onChangeMachine={onChangeMachine}
               onOpenTerminal={onOpenTerminal}
             />
           ))}
